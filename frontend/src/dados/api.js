@@ -77,7 +77,6 @@ export function adaptarPedido(pedido) {
     melhorPreco: Number(pedido.melhor_preco),
     ofertaFornecedor: pedido.oferta_fornecedor == null ? null : Number(pedido.oferta_fornecedor),
     fornecedor: pedido.fornecedor ?? '',
-    avaliacao: pedido.avaliacao,
   };
 }
 
@@ -109,6 +108,8 @@ export async function listarPedidos() {
   return (await requisicao('/pedidos')).map(adaptarPedido);
 }
 
+export const listarOfertas = () => requisicao('/ofertas');
+
 export const criarPedidosNaApi = (dados) =>
   requisicao('/pedidos', { metodo: 'POST', corpo: montarCorpoPedido(dados) });
 
@@ -133,6 +134,7 @@ const adaptarConta = (fornecedor) => ({
   id: fornecedor.id,
   nome: fornecedor.nome,
   email: fornecedor.email,
+  ativo: fornecedor.ativo !== false,
   acessos: fornecedor.acessos ?? [],
 });
 
@@ -140,10 +142,10 @@ export async function listarFornecedores() {
   return (await requisicao('/fornecedores')).map(adaptarConta);
 }
 
-export async function salvarFornecedor({ id, nome, email, acessos }) {
+export async function salvarFornecedor({ id, nome, email, ativo = true, acessos }) {
   const fornecedor = id
-    ? await requisicao(`/fornecedores/${id}`, { metodo: 'PUT', corpo: { nome, email } })
-    : await requisicao('/fornecedores', { metodo: 'POST', corpo: { nome, email } });
+    ? await requisicao(`/fornecedores/${id}`, { metodo: 'PUT', corpo: { nome, email, ativo } })
+    : await requisicao('/fornecedores', { metodo: 'POST', corpo: { nome, email, ativo } });
 
   const acessosSalvos = await requisicao(`/fornecedores/${fornecedor.id}/acessos`, {
     metodo: 'PUT',
@@ -153,4 +155,3 @@ export async function salvarFornecedor({ id, nome, email, acessos }) {
   return adaptarConta({ ...fornecedor, acessos: acessosSalvos });
 }
 
-export const excluirFornecedor = (id) => requisicao(`/fornecedores/${id}`, { metodo: 'DELETE' });

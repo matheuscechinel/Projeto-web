@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 const COR_FUNDO_PADRAO = '#141417';
 const CHAVE_COR_FUNDO = 'cor-fundo-admin';
+const TIPOGRAFIA_PADRAO = 'DM Sans';
+const CHAVE_TIPOGRAFIA = 'tipografia-admin';
 
 export function lerCorFundoAdmin(armazenamento) {
   return armazenamento.getItem(CHAVE_COR_FUNDO) || COR_FUNDO_PADRAO;
@@ -19,6 +21,9 @@ export function useTemaAdmin() {
   const [corFundoAdmin, setCorFundoAdmin] = useState(
     () => lerCorFundoAdmin(localStorage),
   );
+  const [tipografia, setTipografia] = useState(
+    () => localStorage.getItem(CHAVE_TIPOGRAFIA) || TIPOGRAFIA_PADRAO,
+  );
 
   const alterarCorFundoAdmin = (cor) => {
     setCorFundoAdmin(cor);
@@ -30,5 +35,10 @@ export function useTemaAdmin() {
     removerCorFundoAdmin(localStorage);
   };
 
-  return { corFundoAdmin, alterarCorFundoAdmin, restaurarCorFundoAdmin };
+  const alterarTipografia = (fonte) => {
+    setTipografia(fonte);
+    localStorage.setItem(CHAVE_TIPOGRAFIA, fonte);
+  };
+
+  return { corFundoAdmin, alterarCorFundoAdmin, restaurarCorFundoAdmin, tipografia, alterarTipografia };
 }

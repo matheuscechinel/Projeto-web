@@ -1,16 +1,33 @@
 import { useMemo, useState } from 'react';
 
+// Formata o preço para o padrão usado na interface
 const moeda = (valor) => `R$ ${valor.toFixed(2).replace('.', ',')}`;
 
-export default function GestaoAdministrador({ estabelecimento, pedidos }) {
+// Recebe o estabelecimento atual, seus pedidos e a ação para aceitar uma oferta.
+export default function GestaoAdministrador({
+  estabelecimento,
+  pedidos,
+  pedidosAceitos,
+  aoAceitarPedido,
+}) {
+  // Guarda o tipo de filtro e o texto digitado na busca.
   const [filtro, setFiltro] = useState('geral');
   const [busca, setBusca] = useState('');
 
+  // Usa um conjunto de IDs para identificar os pedidos já aceitos.
+  const idsAceitos = useMemo(
+    () => new Set(pedidosAceitos.map((pedido) => String(pedido.id))),
+    [pedidosAceitos],
+  );
+
+  // Prepara a lista aplicando estabelecimento, pedidos aceitos e busca.
   const pedidosVisiveis = useMemo(() => {
     const pedidosDoEstabelecimento = pedidos
       .filter((pedido) => pedido.estabelecimento === estabelecimento)
+      .filter((pedido) => !idsAceitos.has(String(pedido.id)))
       .filter((pedido) => pedido.nome.toLowerCase().includes(busca.toLowerCase()));
 
+    // No filtro de melhores preços, mantem o menor preço de cada categoria.
     if (filtro === 'melhores') {
       return Object.values(
         pedidosDoEstabelecimento.reduce((melhores, pedido) => {
@@ -25,8 +42,9 @@ export default function GestaoAdministrador({ estabelecimento, pedidos }) {
       ).sort((a, b) => a.nome.localeCompare(b.nome));
     }
 
+    // No filtro geral, mostra todos os resultados em ordem alfabética.
     return [...pedidosDoEstabelecimento].sort((a, b) => a.nome.localeCompare(b.nome));
-  }, [busca, estabelecimento, filtro, pedidos]);
+  }, [busca, estabelecimento, filtro, idsAceitos, pedidos]);
 
   return (
     <section className="pagina gestao-administrador">
@@ -38,6 +56,7 @@ export default function GestaoAdministrador({ estabelecimento, pedidos }) {
         <span>•</span>
       </header>
 
+      {/* Permite escolher o tipo de lista e pesquisar pelo nome do produto. */}
       <div className="controles-lista controles-gestao">
         <label>
           Filtro
@@ -60,21 +79,25 @@ export default function GestaoAdministrador({ estabelecimento, pedidos }) {
         </label>
       </div>
 
+      {/* Apresenta os pedidos encontrados e a ação para aceitar cada oferta. */}
       <section className="lista-pedidos-admin">
         {pedidosVisiveis.map((pedido) => (
           <article className="linha-pedido-admin" key={pedido.id}>
-            <div className="imagem-produto" />
-
             <div className="informacoes-produto">
               <div>
                 <h2>{pedido.nome}</h2>
                 <span>{pedido.fornecedor || 'Fornecedor pendente'}</span>
               </div>
-              <p>★ {pedido.avaliacao} Avaliação</p>
             </div>
 
             <small>Oferta em {pedido.dataOferta}</small>
-            <button className="botao-ofertar" type="button">
+            {/* Envia ao componente a oferta escolhida para aceitar. */}
+            <button
+              className="botao-ofertar"
+              type="button"
+              aria-label={`Aceitar oferta de ${pedido.nome}`}
+              onClick={() => aoAceitarPedido(pedido)}
+            >
               Ofertar
             </button>
             <b>{moeda(pedido.melhorPreco)}</b>
@@ -84,6 +107,7 @@ export default function GestaoAdministrador({ estabelecimento, pedidos }) {
           </article>
         ))}
 
+        {/* Mostra uma mensagem quando nenhum pedido existe. */}
         {pedidosVisiveis.length === 0 && (
           <p className="estado-vazio">Nenhum produto encontrado.</p>
         )}

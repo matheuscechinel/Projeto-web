@@ -1,5 +1,7 @@
+// codigo git
+
 import { useEffect, useMemo, useState } from 'react';
-import { excluirFornecedor, listarFornecedores, salvarFornecedor } from '../dados/api.js';
+import { listarFornecedores, salvarFornecedor } from '../dados/api.js';
 import {
   comporDataISO,
   filtrarPedidosEdicao,
@@ -18,6 +20,20 @@ const pedidoVazio = {
   modoValidade: 'semana',
   validadeEscolhida: '',
 };
+
+function pedidoAindaValido(validade, hoje) {
+  const partes = String(validade ?? '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!partes) return true;
+
+  const [, dia, mes, ano] = partes;
+  const dataValidade = new Date(Number(ano), Number(mes) - 1, Number(dia));
+  const dataHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+
+  return dataValidade.getFullYear() === Number(ano)
+    && dataValidade.getMonth() === Number(mes) - 1
+    && dataValidade.getDate() === Number(dia)
+    && dataValidade >= dataHoje;
+}
 
 function Cartao({ id, icone, titulo, descricao, ativo, aoClicar }) {
   return (
@@ -193,19 +209,15 @@ function FormularioPedido({ dados, aoAlterar, aoEnviar, textoBotao }) {
 
 export default function Configuracoes({
   pedidos,
+  pedidosAceitos,
+  aoDesfazerAceite,
   aoCriarPedido,
   aoEditarPedido,
-  aoVoltar,
-  aoSimularFornecedor,
-  simulando,
   corFundo,
   aoAlterarCorFundo,
   aoRestaurarCorFundo,
   tipografia,
   aoAlterarTipografia,
-  fornecedores = [],
-  fornecedorSelecionado,
-  aoSelecionarFornecedor,
 }) {
   const [secao, setSecao] = useState('contas');
   const [contas, setContas] = useState([]);
@@ -218,6 +230,12 @@ export default function Configuracoes({
   const [local, setLocal] = useState('todos');
   const [buscaEdicao, setBuscaEdicao] = useState('');
   const [localEdicao, setLocalEdicao] = useState('todos');
+  const [dataAtual, setDataAtual] = useState(() => new Date());
+
+  useEffect(() => {
+    const intervalo = setInterval(() => setDataAtual(new Date()), 60_000);
+    return () => clearInterval(intervalo);
+  }, []);
 
   useEffect(() => {
     let ativo = true;
@@ -234,8 +252,9 @@ export default function Configuracoes({
     );
   }, [pedidos, busca, local]);
   const pedidosEditaveis = useMemo(
-    () => filtrarPedidosEdicao(pedidos, buscaEdicao, localEdicao),
-    [pedidos, buscaEdicao, localEdicao],
+    () => filtrarPedidosEdicao(pedidos, buscaEdicao, localEdicao)
+      .filter((pedido) => pedidoAindaValido(pedido.validade, dataAtual)),
+    [pedidos, buscaEdicao, localEdicao, dataAtual],
   );
 
   const alternarAcesso = (nome) => {
@@ -262,10 +281,12 @@ export default function Configuracoes({
     }
   };
 
-  const excluirConta = async (id) => {
+  const alternarStatusConta = async (item) => {
     try {
-      await excluirFornecedor(id);
-      setContas((lista) => lista.filter((contaAtual) => contaAtual.id !== id));
+      const atualizada = await salvarFornecedor({ ...item, ativo: !item.ativo });
+      setContas((lista) => lista.map((contaAtual) => (
+        contaAtual.id === item.id ? atualizada : contaAtual
+      )));
     } catch (erro) {
       window.alert(erro.message);
     }
@@ -291,7 +312,8 @@ export default function Configuracoes({
     ['pedido', '＋', 'Novo pedido', 'Solicitação rápida'],
     ['editar-pedidos', '✎', 'Editar pedidos', 'Dados e validade'],
     ['preferencias', '✦', 'Preferências', 'Aparência e visualização'],
-    ['historico', '◷', 'Histórico geral', 'Pedidos por data e local']
+    ['historico', '◷', 'Histórico geral', 'Pedidos por data e local'],
+    ['pedidos-aceitos', '✓', 'Pedidos aceitos', 'Ofertas confirmadas'],
   ];
 
   return (
@@ -302,9 +324,6 @@ export default function Configuracoes({
           <h1>Configurações e pedidos</h1>
           <p>Gerencie acessos, pedidos e preferências do sistema.</p>
         </div>
-        <button type="button" className="acao-tabela botao-voltar" onClick={aoVoltar}>
-          ← Voltar
-        </button>
       </header>
 
       <div className="layout-configuracoes">
@@ -324,7 +343,7 @@ export default function Configuracoes({
 
         <main className="painel-configuracao">
           {secao === 'contas' && (
-            <>
+            <div className="conteudo-painel">
               <header className="cabecalho-painel">
                 <div>
                   <h2>Gerenciar contas</h2>
@@ -362,7 +381,7 @@ export default function Configuracoes({
               )}
 
               <h3>Contas criadas</h3>
-              <div>
+              <div className="lista-contas-rolavel">
                 {contas.map((item) => (
                   <article className="linha-conta" key={item.id}>
                     <span>
@@ -375,7 +394,7 @@ export default function Configuracoes({
                     <div>
                       <b>{item.nome}</b>
                       <small>{item.email}</small>
-                      <em>{item.acessos.join(' · ') || 'Sem acesso vinculado'}</em>
+                      <em>{item.ativo ? 'Ativa' : 'Desativada'} · {item.acessos.join(' · ') || 'Sem acesso vinculado'}</em>
                     </div>
                     <button
                       className="acao-tabela"
@@ -387,24 +406,20 @@ export default function Configuracoes({
                     >
                       Permissões
                     </button>
-                    <button
-                      className="acao-tabela excluir"
-                      onClick={() => excluirConta(item.id)}
-                    >
-                      Excluir
+                    <button className="acao-tabela" onClick={() => alternarStatusConta(item)}>
+                      {item.ativo ? 'Desativar' : 'Reativar'}
                     </button>
                   </article>
                 ))}
               </div>
-            </>
+            </div>
           )} 
             
           {secao === 'pedido' && (
-            <>
+            <div className="conteudo-painel">
               <header className="cabecalho-painel">
                 <div>
                   <h2>Novo pedido</h2>
-                  <p>A validade será mostrada para o fornecedor.</p>
                 </div>
               </header>
               <FormularioPedido
@@ -413,11 +428,11 @@ export default function Configuracoes({
                 aoEnviar={enviarNovoPedido}
                 textoBotao="Enviar pedido"
               />
-            </>
+            </div>
           )}
 
           {secao === 'editar-pedidos' && (
-            <>
+            <div className="conteudo-painel">
               <header className="cabecalho-painel">
                 <div>
                   <h2>Editar pedidos</h2>
@@ -452,7 +467,7 @@ export default function Configuracoes({
                       />
                     </label>
                   </div>
-                  <div className="lista-historico">
+                  <div className="lista-historico lista-rolavel">
                   {pedidosEditaveis.map((pedido) => (
                     <article key={pedido.id}>
                       <b>{pedido.nome}</b>
@@ -481,11 +496,11 @@ export default function Configuracoes({
                   </div>
                 </>
               )}
-            </>
+            </div>
           )}
 
           {secao === 'preferencias' && (
-            <>
+            <div className="conteudo-painel">
               <header className="cabecalho-painel">
                 <div>
                   <h2>Preferências do sistema</h2>
@@ -514,42 +529,15 @@ export default function Configuracoes({
                     <option>Arial</option>
                   </select>
                 </label>
-                <hr />
-                <label>
-                  Fornecedor para visualizar
-                  <select
-                    value={fornecedorSelecionado?.email ?? ''}
-                    onChange={(e) => aoSelecionarFornecedor(e.target.value)}
-                    disabled={!fornecedores.length}
-                  >
-                    {fornecedores.map((fornecedor) => (
-                      <option key={fornecedor.email} value={fornecedor.email}>
-                        {fornecedor.empresa} — {fornecedor.email}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="alternador">
-                  <span id="rotulo-visao-fornecedor">Visão como fornecedor</span>
-                  <button
-                    type="button"
-                    className="botao-alternador"
-                    role="switch"
-                    aria-checked={simulando}
-                    aria-labelledby="rotulo-visao-fornecedor"
-                    onClick={() => aoSimularFornecedor(!simulando)}
-                  />
-                </div>
               </div>
-            </>
+            </div>
           )}
 
           {secao === 'historico' && (
-            <>
+            <div className="conteudo-painel">
               <header className="cabecalho-painel">
                 <div>
                   <h2>Histórico geral</h2>
-                  <p>Pedidos organizados por data e estabelecimento.</p>
                 </div>
               </header>
               <div className="controles-lista">
@@ -565,7 +553,7 @@ export default function Configuracoes({
                   <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Produto, data ou local" />
                 </label>
               </div>
-              <div className="lista-historico">
+              <div className="lista-historico lista-rolavel">
                 {historico.map((pedido) => (
                   <article key={pedido.id}>
                     <b>{pedido.nome}</b>
@@ -575,7 +563,44 @@ export default function Configuracoes({
                   </article>
                 ))}
               </div>
-            </>
+            </div>
+          )}
+
+          {secao === 'pedidos-aceitos' && (
+            <div className="conteudo-painel">
+              <header className="cabecalho-painel">
+                <div>
+                  <h2>Pedidos aceitos</h2>
+                </div>
+              </header>
+              <div className="lista-historico lista-rolavel lista-pedidos-aceitos">
+                {pedidosAceitos.map((pedido) => {
+                  const preco = Number(pedido.ofertaFornecedor ?? pedido.melhorPreco);
+                  const precoFormatado = Number.isFinite(preco) && preco > 0
+                    ? `R$ ${preco.toFixed(2).replace('.', ',')}`
+                    : 'Sem preço';
+
+                  return (
+                    <article key={pedido.id}>
+                      <b>{pedido.nome}</b>
+                      <span>{pedido.estabelecimento}</span>
+                      <span>{pedido.fornecedor || 'Fornecedor pendente'}</span>
+                      <em>{precoFormatado} · Aceito em {pedido.aceitoEm}</em>
+                      <button
+                        className="acao-tabela excluir"
+                        type="button"
+                        onClick={() => aoDesfazerAceite(pedido.id)}
+                      >
+                        Desfazer aceite
+                      </button>
+                    </article>
+                  );
+                })}
+                {!pedidosAceitos.length && (
+                  <p className="estado-vazio">Ainda não há ofertas aceitas.</p>
+                )}
+              </div>
+            </div>
           )}
         </main>
       </div>

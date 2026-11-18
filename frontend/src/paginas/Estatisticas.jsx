@@ -1,22 +1,26 @@
-import { useMemo, useState } from 'react';
+// codigo git
+
+
+import { useEffect, useMemo, useState } from 'react';
+import { listarFornecedores, listarOfertas } from '../dados/api.js';
 import {
-  agruparPedidosPorEstabelecimento,
   alternarPeriodoGrafico,
-  compararPrecoNoEstabelecimento,
   comporDataISO,
   formatarDiaMes,
   formatarDataBrasileira,
-  obterHistoricoPrecos,
-  obterSerieGraficoAnterior,
   obterDiasDaSemana,
 } from '../dados/formatar_data.js';
 
+// Opções de estabelecimentos disponíveis nos filtros da comparação.
 const estabelecimentos = ['Restaurante', 'Sushi 1', 'Sushi 2'];
+
+// Formata preços como moeda do brasil
 const moeda = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 });
 
+// Retorna a data atual no formato ISO: ano-mês-dia.
 function obterDataDeHoje() {
   const hoje = new Date();
   return [
@@ -26,38 +30,7 @@ function obterDataDeHoje() {
   ].join('-');
 }
 
-function GraficoEstabelecimentos({ dados }) {
-  const largura = 620;
-  const alturaLinha = 44;
-  const topo = 14;
-  const larguraBarra = 350;
-  const maximo = Math.max(1, ...dados.map((item) => item.quantidade));
-  const altura = Math.max(100, topo * 2 + dados.length * alturaLinha);
-
-  return (
-    <svg
-      className="grafico-barras"
-      viewBox={`0 0 ${largura} ${altura}`}
-      role="img"
-      aria-label={`Quantidade de pedidos por estabelecimento: ${dados.map((item) => `${item.nome}, ${item.quantidade} pedidos`).join('; ')}`}
-    >
-      {dados.map((item, indice) => {
-        const y = topo + indice * alturaLinha;
-        const larguraItem = (item.quantidade / maximo) * larguraBarra;
-
-        return (
-          <g key={item.nome}>
-            <text className="rotulo-barra" x="0" y={y + 19}>{item.nome}</text>
-            <rect className="trilho-barra" x="160" y={y + 4} width={larguraBarra} height="18" rx="9" />
-            <rect className="preenchimento-barra" x="160" y={y + 4} width={larguraItem} height="18" rx="9" />
-            <text className="valor-barra" x={170 + larguraBarra} y={y + 19}>{item.quantidade}</text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
+// Cria os rótulos semanais usados no eixo horizontal do gráfico mensal.
 function obterRotulosDoMes(dataISO) {
   const [ano, mes] = dataISO.split('-').map(Number);
   const diasNoMes = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
@@ -74,29 +47,11 @@ function obterRotulosDoMes(dataISO) {
   });
 }
 
+// Converte uma data ISO em timestamp para posicioná-la no eixo do gráfico.
 function dataParaTimestamp(dataISO) {
   if (!dataISO) return 0;
   const [ano, mes, dia] = dataISO.split('-').map(Number);
   return Date.UTC(ano, mes - 1, dia);
-}
-
-function obterDatasConsecutivas(dataFinal, quantidade) {
-  const fim = dataParaTimestamp(dataFinal);
-
-  return Array.from({ length: quantidade }, (_, indice) => {
-    const data = new Date(fim - (quantidade - indice - 1) * 86400000);
-    return data.toISOString().slice(0, 10);
-  });
-}
-
-function obterDatasDistribuidas(inicioISO, fimISO, quantidade) {
-  const inicio = dataParaTimestamp(inicioISO);
-  const fim = dataParaTimestamp(fimISO);
-
-  return Array.from({ length: quantidade }, (_, indice) => {
-    const instante = inicio + ((fim - inicio) * indice) / (quantidade - 1);
-    return new Date(instante).toISOString().slice(0, 10);
-  });
 }
 
 const nomesMeses = [
@@ -104,6 +59,7 @@ const nomesMeses = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
 
+// Seletor opcional de dia, mês e ano usado como referência no gráfico.
 function SeletorDataGrafico({ valor, aoAlterar }) {
   const [aberto, setAberto] = useState(false);
   const dataInicial = valor || obterDataDeHoje();
@@ -133,12 +89,14 @@ function SeletorDataGrafico({ valor, aoAlterar }) {
       >
         {valor ? formatarDataBrasileira(valor) : 'Sem data'} <span aria-hidden="true">▾</span>
       </button>
+      {/* O calendário abre somente enquanto o usuário está escolhendo uma data. */}
       {aberto && (
         <div
           className="popover-seletor-data"
           role="dialog"
           aria-label="Escolha o dia, o mês e o ano"
           onKeyDown={(evento) => {
+            // A tecla Esc fecha o calendário sem alterar a data escolhida.
             if (evento.key === 'Escape') setAberto(false);
           }}
         >
@@ -197,6 +155,7 @@ function SeletorDataGrafico({ valor, aoAlterar }) {
   );
 }
 
+// Desenha a série histórica de preços usando SVG.
 function GraficoPrecos({ dados, inicioISO, fimISO, ticks, descricaoPeriodo }) {
   const largura = 900;
   const altura = 320;
@@ -207,6 +166,7 @@ function GraficoPrecos({ dados, inicioISO, fimISO, ticks, descricaoPeriodo }) {
   const folga = Math.max((precoMaximo - precoMinimo) * 0.15, 0.3);
   const minimo = precoMinimo - folga;
   const maximo = precoMaximo + folga;
+  // Converte datas e preços em coordenadas dentro do SVG.
   const inicio = dataParaTimestamp(inicioISO || dados[0]?.dataISO);
   const fim = dataParaTimestamp(fimISO || dados.at(-1)?.dataISO);
   const x = (dataISO) => (fim <= inicio
@@ -218,6 +178,7 @@ function GraficoPrecos({ dados, inicioISO, fimISO, ticks, descricaoPeriodo }) {
 
   return (
     <svg className="grafico-precos" viewBox={`0 0 ${largura} ${altura}`} role="img" aria-label={`Histórico de preços na ${descricaoPeriodo}`}>
+      {/* Eixos, linhas, pontos e rótulos da série histórica selecionada. */}
       {referencias.map((valor) => (
         <g key={valor}>
           <line className="grade-grafico" x1={margem} x2={largura - margem} y1={y(valor)} y2={y(valor)} />
@@ -230,8 +191,8 @@ function GraficoPrecos({ dados, inicioISO, fimISO, ticks, descricaoPeriodo }) {
           <path d={caminho} className="linha-grafico" />
         </>
       )}
-      {dados.map((item) => (
-        <g key={item.dataISO}>
+      {dados.map((item, indice) => (
+        <g key={item.id ?? `${item.dataISO}-${indice}`}>
           <circle className="ponto-grafico" cx={x(item.dataISO)} cy={y(item.preco)} r="4">
             <title>{`${formatarDataBrasileira(item.dataISO)}: ${moeda.format(item.preco)}`}</title>
           </circle>
@@ -252,29 +213,130 @@ function GraficoPrecos({ dados, inicioISO, fimISO, ticks, descricaoPeriodo }) {
 }
 
 export default function Estatisticas({ pedidos = [] }) {
+  // Guarda os filtros da comparação, os dados carregados e o estado da requisição.
   const [dataReferencia, setDataReferencia] = useState('');
   const [estabelecimentoHistorico, setEstabelecimentoHistorico] = useState('Restaurante');
   const [produtoSelecionado, setProdutoSelecionado] = useState('salsicha');
   const [periodoHistorico, setPeriodoHistorico] = useState(null);
+  const [selecaoFornecedor, setSelecaoFornecedor] = useState({ contexto: '', id: '' });
+  const [ofertas, setOfertas] = useState([]);
+  const [fornecedores, setFornecedores] = useState([]);
+  const [carregandoOfertas, setCarregandoOfertas] = useState(true);
+  const [erroOfertas, setErroOfertas] = useState(false);
+
+  // Carrega ofertas e fornecedores e atualiza os dados enquanto a tela está aberta.
+  useEffect(() => {
+    let ativo = true;
+    const carregarOfertas = () => {
+      Promise.all([listarOfertas(), listarFornecedores()])
+        .then(([listaOfertas, listaFornecedores]) => {
+          // Evita atualizar o estado caso a tela já tenha sido desmontada.
+          if (!ativo) return;
+          setOfertas(listaOfertas);
+          setFornecedores(listaFornecedores);
+          setErroOfertas(false);
+        })
+        .catch(() => { if (ativo) setErroOfertas(true); })
+        .finally(() => { if (ativo) setCarregandoOfertas(false); });
+    };
+
+    carregarOfertas();
+    const atualizarAoRetornar = () => {
+      if (document.visibilityState === 'visible') carregarOfertas();
+    };
+    const intervalo = setInterval(carregarOfertas, 5_000);
+    window.addEventListener('focus', carregarOfertas);
+    document.addEventListener('visibilitychange', atualizarAoRetornar);
+
+    return () => {
+      // Para as atualizações periódicas e remove os eventos ao sair da tela.
+      ativo = false;
+      clearInterval(intervalo);
+      window.removeEventListener('focus', carregarOfertas);
+      document.removeEventListener('visibilitychange', atualizarAoRetornar);
+    };
+  }, []);
+
+  // Lista os produtos do estabelecimento escolhido sem repetir nomes equivalentes.
   const produtosDisponiveis = useMemo(() => {
     const produtos = new Map();
-    pedidos.forEach((pedido) => {
-      const valor = String(pedido.categoria || pedido.nome || '').trim();
-      if (!valor) return;
-      const chave = valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-      if (!produtos.has(chave)) produtos.set(chave, { valor, nome: pedido.nome || valor });
-    });
+    pedidos
+      .filter((pedido) => pedido.estabelecimento === estabelecimentoHistorico)
+      .forEach((pedido) => {
+        const valor = String(pedido.categoria || pedido.nome || '').trim();
+        if (!valor) return;
+        // Normaliza acentos e maiúsculas para reconhecer nomes equivalentes.
+        const chave = valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+        if (!produtos.has(chave)) produtos.set(chave, { valor, nome: pedido.nome || valor });
+      });
     return Array.from(produtos.values());
-  }, [pedidos]);
+  }, [pedidos, estabelecimentoHistorico]);
+  // Se o produto selecionado não estiver disponível, usa o primeiro da lista.
   const produtoHistorico = produtosDisponiveis.some((produto) => produto.valor === produtoSelecionado)
     ? produtoSelecionado
     : produtosDisponiveis[0]?.valor ?? '';
   const nomeProdutoHistorico = produtosDisponiveis.find((produto) => produto.valor === produtoHistorico)?.nome
     ?? produtoHistorico;
-  const historicoCompleto = useMemo(
-    () => obterHistoricoPrecos(pedidos, produtoHistorico, estabelecimentoHistorico),
-    [pedidos, produtoHistorico, estabelecimentoHistorico],
-  );
+  const contextoFornecedor = `${estabelecimentoHistorico}|${produtoHistorico}`;
+  const fornecedoresAtivos = fornecedores.filter((fornecedor) => fornecedor.ativo !== false);
+
+  // Agrupa as ofertas pelo fornecedor, considerando produto e estabelecimento atuais.
+  const fornecedoresDisponiveis = useMemo(() => {
+    if (!produtoHistorico) return [];
+
+    const normalizar = (valor) => String(valor ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase('pt-BR');
+    const produtoNormalizado = normalizar(produtoHistorico);
+    const pedidosPorId = new Map(pedidos.map((pedido) => [String(pedido.id), pedido]));
+    const historicos = new Map();
+
+    ofertas.forEach((oferta) => {
+      // Consulta o pedido relacionado à oferta para confirmar seus filtros.
+      const pedido = pedidosPorId.get(String(oferta.pedido_id));
+      if (!pedido || pedido.estabelecimento !== estabelecimentoHistorico) return;
+      if (normalizar(pedido.categoria) !== produtoNormalizado && normalizar(pedido.nome) !== produtoNormalizado) return;
+
+      const preco = Number(oferta.preco);
+      if (!Number.isFinite(preco) || preco <= 0) return;
+
+      const id = String(oferta.fornecedor_id);
+      const historico = historicos.get(id) ?? [];
+      const criadaEm = String(oferta.criada_em ?? '');
+      historico.push({
+        id: oferta.id,
+        preco,
+        timestamp: Date.parse(criadaEm) || 0,
+        dataISO: criadaEm.slice(0, 10),
+      });
+      historicos.set(id, historico);
+    });
+
+    // Ordena o histórico de cada fornecedor e classifica pelo preço mais recente.
+    return fornecedoresAtivos.flatMap((fornecedor) => {
+      const id = String(fornecedor.id);
+      const historico = historicos.get(id) ?? [];
+      if (historico.length === 0) return [];
+      historico.sort((a, b) => a.timestamp - b.timestamp || Number(a.id) - Number(b.id));
+      return [{
+        id,
+        nome: fornecedor.nome || `Fornecedor ${id}`,
+        historico,
+        ofertaAtual: historico.at(-1) ?? null,
+      }];
+    }).sort((a, b) => {
+      if (!a.ofertaAtual) return b.ofertaAtual ? 1 : a.nome.localeCompare(b.nome, 'pt-BR');
+      if (!b.ofertaAtual) return -1;
+      return a.ofertaAtual.preco - b.ofertaAtual.preco || a.nome.localeCompare(b.nome, 'pt-BR');
+    });
+  }, [ofertas, fornecedores, pedidos, produtoHistorico, estabelecimentoHistorico]);
+
+  // Mantém a seleção válida para o contexto atual ou escolhe o primeiro fornecedor.
+  const fornecedorHistorico = fornecedoresDisponiveis.find((fornecedor) => (
+    selecaoFornecedor.contexto === contextoFornecedor && fornecedor.id === selecaoFornecedor.id
+  )) ?? fornecedoresDisponiveis[0] ?? null;
+  const historicoCompleto = fornecedorHistorico?.historico ?? [];
   const dataGrafico = dataReferencia || historicoCompleto.at(-1)?.dataISO || obterDataDeHoje();
   const periodoGrafico = periodoHistorico;
   const diasDaSemana = useMemo(() => obterDiasDaSemana(dataGrafico), [dataGrafico]);
@@ -286,57 +348,29 @@ export default function Estatisticas({ pedidos = [] }) {
     mesSelecionadoNumero,
     anoSelecionado,
   );
+  // Define o intervalo exibido conforme semana, mês ou histórico completo.
   const inicioGrafico = periodoGrafico === 'semana'
     ? diasDaSemana[0]?.dataISO
     : periodoGrafico === 'mes'
       ? primeiroDiaDoMes
-      : dataReferencia || historicoCompleto[0]?.dataISO || dataGrafico;
+      : historicoCompleto[0]?.dataISO || dataGrafico;
   const fimGrafico = periodoGrafico === 'semana'
     ? diasDaSemana.at(-1)?.dataISO
     : periodoGrafico === 'mes'
       ? ultimoDiaDoMes
       : dataReferencia || historicoCompleto.at(-1)?.dataISO || dataGrafico;
-  const valoresHistoricos = useMemo(() => {
-    if (periodoGrafico === 'semana') {
-      return obterHistoricoPrecos(pedidos, produtoHistorico, estabelecimentoHistorico, inicioGrafico, fimGrafico);
-    }
-    if (periodoGrafico === 'mes') {
-      return obterHistoricoPrecos(pedidos, produtoHistorico, estabelecimentoHistorico, inicioGrafico, fimGrafico);
-    }
-    if (dataReferencia) {
-      return obterHistoricoPrecos(pedidos, produtoHistorico, estabelecimentoHistorico, dataReferencia, dataReferencia);
-    }
-    return historicoCompleto;
-  }, [
-    pedidos,
-    produtoHistorico,
-    estabelecimentoHistorico,
-    periodoGrafico,
-    inicioGrafico,
-    fimGrafico,
-    dataReferencia,
-    historicoCompleto,
-  ]);
-  const comparacaoPreco = useMemo(
-    () => compararPrecoNoEstabelecimento(pedidos, produtoHistorico, estabelecimentoHistorico),
-    [pedidos, produtoHistorico, estabelecimentoHistorico],
-  );
-  const datasSerieAnterior = useMemo(() => {
-    if (periodoGrafico === 'semana') return diasDaSemana.map((dia) => dia.dataISO);
-    if (periodoGrafico === 'mes') return obterDatasDistribuidas(primeiroDiaDoMes, ultimoDiaDoMes, 12);
 
-    return obterDatasConsecutivas(dataGrafico, 12);
-  }, [periodoGrafico, diasDaSemana, primeiroDiaDoMes, ultimoDiaDoMes, dataGrafico]);
-  const usaSerieAnterior = valoresHistoricos.length < 2;
-  const valoresGrafico = usaSerieAnterior
-    ? obterSerieGraficoAnterior(
-      produtoHistorico,
-      datasSerieAnterior,
-      historicoCompleto.at(-1)?.preco ?? comparacaoPreco.preco,
-    )
-    : valoresHistoricos;
-  const inicioGraficoExibido = usaSerieAnterior ? datasSerieAnterior[0] : inicioGrafico;
-  const fimGraficoExibido = usaSerieAnterior ? datasSerieAnterior.at(-1) : fimGrafico;
+  // Restringe os pontos do gráfico ao intervalo selecionado.
+  const valoresHistoricos = useMemo(() => historicoCompleto.filter((oferta) => {
+    if (inicioGrafico && oferta.dataISO < inicioGrafico) return false;
+    if (fimGrafico && oferta.dataISO > fimGrafico) return false;
+    return Boolean(oferta.dataISO);
+  }), [historicoCompleto, inicioGrafico, fimGrafico]);
+  const valoresGrafico = valoresHistoricos;
+  const inicioGraficoExibido = inicioGrafico;
+  const fimGraficoExibido = fimGrafico;
+
+  // Formata o mês de referência para o modo mensal.
   const mesSelecionado = useMemo(() => {
     const data = new Date(`${dataGrafico}T00:00:00Z`);
     return new Intl.DateTimeFormat('pt-BR', {
@@ -345,10 +379,41 @@ export default function Estatisticas({ pedidos = [] }) {
       timeZone: 'UTC',
     }).format(data);
   }, [dataGrafico]);
-  const resumoPorEstabelecimento = useMemo(
-    () => agruparPedidosPorEstabelecimento(pedidos),
-    [pedidos],
-  );
+
+  // Compara a última oferta do período com a oferta anterior do mesmo fornecedor.
+  const comparacaoPreco = useMemo(() => {
+    const ofertaAtual = valoresHistoricos.at(-1);
+    if (!ofertaAtual || !fornecedorHistorico) {
+      return { status: 'sem-preco', texto: 'Sem oferta registrada para este fornecedor no período' };
+    }
+
+    const indiceAtual = historicoCompleto.findIndex((oferta) => oferta.id === ofertaAtual.id);
+    const ofertaAnterior = historicoCompleto.slice(0, indiceAtual).at(-1);
+    const atualFormatado = moeda.format(ofertaAtual.preco);
+    if (!ofertaAnterior || ofertaAnterior.preco <= 0) {
+      return {
+        status: 'sem-comparacao',
+        texto: `Atual: ${atualFormatado} · Sem oferta anterior para comparar`,
+      };
+    }
+
+    // Calcula a diferença percentual e escolhe o estado visual do comparativo.
+    const variacao = ((ofertaAtual.preco - ofertaAnterior.preco) / ofertaAnterior.preco) * 100;
+    const status = Math.abs(variacao) < 0.05 ? 'mesmo-preco' : variacao > 0 ? 'mais-caro' : 'mais-barato';
+    const percentual = Math.abs(variacao).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const textoVariacao = status === 'mesmo-preco'
+      ? 'Sem alteração de preço'
+      : status === 'mais-caro'
+        ? `Aumento de ${percentual}%`
+        : `Mais barato ${percentual}%`;
+
+    return {
+      status,
+      texto: `Atual: ${atualFormatado} · Anterior: ${moeda.format(ofertaAnterior.preco)} · ${textoVariacao}`,
+    };
+  }, [valoresHistoricos, historicoCompleto, fornecedorHistorico]);
+
+  // Escolhe as datas que aparecem como marcações no eixo horizontal.
   const ticksGrafico = useMemo(() => {
     if (periodoGrafico === 'semana') {
       return diasDaSemana.map((dia) => ({
@@ -363,16 +428,19 @@ export default function Estatisticas({ pedidos = [] }) {
       .filter((_, indice) => indice % intervalo === 0 || indice === valoresGrafico.length - 1)
       .map((item) => ({ dataISO: item.dataISO, rotulo: formatarDiaMes(item.dataISO) }));
   }, [periodoGrafico, diasDaSemana, rotulosDoMes, valoresGrafico]);
+
+  // Descreve o intervalo selecionado, inclusive para leitores de tela.
   const descricaoPeriodo = periodoGrafico === 'semana'
     ? `semana de ${formatarDataBrasileira(diasDaSemana[0]?.dataISO)} a ${formatarDataBrasileira(diasDaSemana.at(-1)?.dataISO)}`
     : periodoGrafico === 'mes'
       ? mesSelecionado
       : dataReferencia
-        ? `histórico recente até ${formatarDataBrasileira(dataReferencia)}`
-        : usaSerieAnterior ? 'histórico recente' : 'todo o histórico disponível';
+        ? `histórico até ${formatarDataBrasileira(dataReferencia)}`
+        : 'todo o histórico disponível';
 
   return (
     <section className="pagina estatisticas">
+      {/* Título da área de análise de compras. */}
       <header className="cabecalho-pagina">
         <div>
           <p className="sobretitulo">ESTATÍSTICAS</p>
@@ -385,9 +453,10 @@ export default function Estatisticas({ pedidos = [] }) {
         <section className="painel-grafico painel-precos">
           <header>
             <div>
-              <h2>Comparação de preços — {nomeProdutoHistorico} · {estabelecimentoHistorico}</h2>
+              <h2>Comparação de preços — {nomeProdutoHistorico} · {estabelecimentoHistorico}{fornecedorHistorico ? ` · ${fornecedorHistorico.nome}` : ''}</h2>
             </div>
           </header>
+          {/* Filtros que definem estabelecimento, produto, fornecedor e período. */}
           <div className="controles-linha-grafico">
             <label>Estabelecimento
               <select value={estabelecimentoHistorico} onChange={(evento) => setEstabelecimentoHistorico(evento.target.value)}>
@@ -397,6 +466,21 @@ export default function Estatisticas({ pedidos = [] }) {
             <label>Produto
               <select value={produtoHistorico} onChange={(evento) => setProdutoSelecionado(evento.target.value)} disabled={produtosDisponiveis.length === 0}>
                 {produtosDisponiveis.map((produto) => <option key={produto.valor} value={produto.valor}>{produto.nome}</option>)}
+              </select>
+            </label>
+            <label>Fornecedor
+              <select
+                value={fornecedorHistorico?.id ?? ''}
+                onChange={(evento) => setSelecaoFornecedor({ contexto: contextoFornecedor, id: evento.target.value })}
+                disabled={carregandoOfertas || erroOfertas || fornecedoresDisponiveis.length === 0}
+              >
+                {fornecedoresDisponiveis.length === 0
+                  ? <option value="">{carregandoOfertas ? 'Carregando...' : erroOfertas ? 'Falha ao carregar' : fornecedoresAtivos.length === 0 ? 'Nenhum fornecedor ativo' : 'Sem ofertas cadastradas'}</option>
+                  : fornecedoresDisponiveis.map((fornecedor) => (
+                    <option key={fornecedor.id} value={fornecedor.id}>
+                      {fornecedor.nome} · {moeda.format(fornecedor.ofertaAtual.preco)}
+                    </option>
+                  ))}
               </select>
             </label>
             <SeletorDataGrafico valor={dataReferencia} aoAlterar={setDataReferencia} />
@@ -423,9 +507,9 @@ export default function Estatisticas({ pedidos = [] }) {
             {descricaoPeriodo}
           </p>
           <p className={`variacao-preco ${comparacaoPreco.status}`} aria-live="polite">
-            {comparacaoPreco.preco !== undefined && `${moeda.format(comparacaoPreco.preco)} · `}
             {comparacaoPreco.texto}
           </p>
+          {/* Exibe o gráfico ou uma explicação quando não há pontos no intervalo. */}
           {valoresGrafico.length > 0 ? (
             <GraficoPrecos
               dados={valoresGrafico}
@@ -436,19 +520,17 @@ export default function Estatisticas({ pedidos = [] }) {
             />
           ) : (
             <p className="sem-historico-precos" role="status">
-              Nenhum preço registrado para este produto e estabelecimento no período selecionado.
+              {produtosDisponiveis.length === 0
+                ? 'Nenhum produto cadastrado neste estabelecimento.'
+                : fornecedoresDisponiveis.length === 0
+                  ? erroOfertas
+                    ? 'Não foi possível carregar as ofertas dos fornecedores.'
+                    : fornecedoresAtivos.length === 0
+                      ? 'Nenhum fornecedor ativo para exibir neste momento.'
+                      : 'Nenhuma oferta cadastrada para este produto e estabelecimento.'
+                  : 'Nenhum preço registrado para este fornecedor no período selecionado.'}
             </p>
           )}
-        </section>
-
-        <section className="painel-grafico painel-estabelecimentos">
-          <header>
-            <div>
-              <h2>Pedidos por estabelecimento</h2>
-              <p>Todos os pedidos cadastrados, agrupados por local.</p>
-            </div>
-          </header>
-          <GraficoEstabelecimentos dados={resumoPorEstabelecimento} />
         </section>
       </div>
     </section>

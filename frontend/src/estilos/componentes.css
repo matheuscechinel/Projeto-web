@@ -157,13 +157,6 @@
   object-fit: cover;
 }
 
-.botao-sair {
-  border: 0;
-  background: transparent;
-  color: #a8a8b0;
-  font-size: 17px;
-}
-
 .conteudo-principal {
   flex: 1;
   min-width: 0;
@@ -267,14 +260,6 @@
   box-shadow: 0 10px 24px #0003;
 }
 
-.imagem-produto {
-  width: 35px;
-  height: 35px;
-  flex: none;
-  border-radius: 4px;
-  background: linear-gradient(135deg, #eee, #bcbcbc);
-}
-
 .informacoes-produto {
   flex: 1;
   min-width: 0;
@@ -292,16 +277,11 @@
   text-transform: lowercase;
 }
 
-.informacoes-produto span {
+.linha-pedido-admin .informacoes-produto span {
   padding: 2px 4px;
   border-radius: 2px;
   background: #35353d;
   color: #d2d2d5;
-  font-size: 6px;
+  font-size: 9px;
 }
 
-.informacoes-produto p {
-  margin: 4px 0 0;
-  color: #d7b923;
-  font-size: 8px;
-}

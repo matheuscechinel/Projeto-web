@@ -1,7 +1,5 @@
 import { useRef, useState } from 'react';
 
-/* aqui agente vai colocar os estabelecimentos como o restaurante e os dois sushis, e tem que trocar os nomes, ta foda so esses dai */
-
 const estabelecimentos = [
   { nome: 'Restaurante', marca: 'R', classe: 'marca-restaurante' },
   { nome: 'Sushi 1', marca: 'S1', classe: 'marca-sushi-um' },
@@ -15,8 +13,6 @@ export default function BarraLateral({
   aoTrocarEstabelecimento,
   aoAbrirEstatisticas,
   aoAbrirConfiguracoes,
-  /* provalvelmente agente vai tirar isso, é so pra agilizar */ 
-  aoSair,
 }) {
   const [foto, setFoto] = useState('');
   const inputFoto = useRef(null);
@@ -59,7 +55,6 @@ export default function BarraLateral({
           {foto ? <img src={foto} alt="Perfil" /> : <span>{eAdministrador ? 'AD' : 'FO'}</span>}
         </button>
         <input ref={inputFoto} type="file" accept="image/*" onChange={selecionarFoto} hidden />
-        <button className="botao-sair" title="Sair" onClick={aoSair}>↪</button>
       </div>
     </aside>
   );

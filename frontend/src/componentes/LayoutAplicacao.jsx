@@ -1,9 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import BarraLateral from './BarraLateral';
 import Configuracoes from '../paginas/Configuracoes';
 import Estatisticas from '../paginas/Estatisticas';
 import GestaoAdministrador from '../paginas/GestaoAdministrador';
 import MuralFornecedor from '../paginas/MuralFornecedor';
+
+const CHAVE_PEDIDOS_ACEITOS = 'comprass-pedidos-aceitos';
+
+function carregarPedidosAceitos() {
+  try {
+    const salvos = JSON.parse(window.localStorage.getItem(CHAVE_PEDIDOS_ACEITOS) || '[]');
+    return Array.isArray(salvos) ? salvos : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function LayoutAplicacao({
   usuario,
@@ -14,41 +25,37 @@ export default function LayoutAplicacao({
   corFundoAdmin,
   aoAlterarCorFundo,
   aoRestaurarCorFundo,
-  aoSair,
+  tipografia,
+  aoAlterarTipografia,
 }) {
   const eAdministrador = usuario.papel === 'admin';
   const [pagina, setPagina] = useState(eAdministrador ? 'gestao' : 'mural');
   const [estabelecimento, setEstabelecimento] = useState('Restaurante');
-  const [simulandoFornecedor, setSimulandoFornecedor] = useState(false);
+  const [pedidosAceitos, setPedidosAceitos] = useState(carregarPedidosAceitos);
 
-  const papelExibido = simulandoFornecedor && eAdministrador
-    ? 'fornecedor'
-    : usuario.papel;
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAVE_PEDIDOS_ACEITOS, JSON.stringify(pedidosAceitos));
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }, [pedidosAceitos]);
+
+  const aceitarPedido = (pedido) => {
+    setPedidosAceitos((atuais) => (
+      atuais.some((item) => String(item.id) === String(pedido.id))
+        ? atuais
+        : [...atuais, { ...pedido, aceitoEm: new Date().toLocaleDateString('pt-BR') }]
+    ));
+  };
+
+  const desfazerAceite = (id) => {
+    setPedidosAceitos((atuais) => atuais.filter((item) => String(item.id) !== String(id)));
+  };
   let conteudo;
 
-  if (simulandoFornecedor) {
-    conteudo = (
-      <>
-        <div className="aviso-simulacao">
-          Você está vendo a plataforma como fornecedor.{' '}
-          <button
-            onClick={() => {
-              setSimulandoFornecedor(false);
-              setPagina('gestao');
-            }}
-          >
-            Sair da visualização
-          </button>
-        </div>
-
-        <MuralFornecedor
-          pedidos={pedidos}
-          aoEnviarOferta={enviarOferta}
-          emSimulacao
-        />
-      </>
-    );
-  } else if (!eAdministrador || pagina === 'mural') {
+  if (!eAdministrador || pagina === 'mural') {
     conteudo = (
       <MuralFornecedor pedidos={pedidos} aoEnviarOferta={enviarOferta} />
     );
@@ -56,17 +63,12 @@ export default function LayoutAplicacao({
     conteudo = (
       <Configuracoes
         pedidos={pedidos}
+        pedidosAceitos={pedidosAceitos}
+        aoDesfazerAceite={desfazerAceite}
         aoCriarPedido={criarPedido}
         aoEditarPedido={editarPedido}
-        aoVoltar={() => setPagina('gestao')}
-        aoSimularFornecedor={(ativo) => {
-          setSimulandoFornecedor(ativo);
-
-          if (ativo) {
-            setPagina('mural');
-          }
-        }}
-        simulando={simulandoFornecedor}
+        tipografia={tipografia}
+        aoAlterarTipografia={aoAlterarTipografia}
         corFundo={corFundoAdmin}
         aoAlterarCorFundo={aoAlterarCorFundo}
         aoRestaurarCorFundo={aoRestaurarCorFundo}
@@ -79,11 +81,13 @@ export default function LayoutAplicacao({
       <GestaoAdministrador
         estabelecimento={estabelecimento}
         pedidos={pedidos}
+        pedidosAceitos={pedidosAceitos}
+        aoAceitarPedido={aceitarPedido}
       />
     );
   }
 
-  const modoAdministrador = eAdministrador && !simulandoFornecedor;
+  const modoAdministrador = eAdministrador;
 
   return (
     <main
@@ -91,7 +95,7 @@ export default function LayoutAplicacao({
       style={modoAdministrador ? { '--fundo-admin': corFundoAdmin } : undefined}
     >
       <BarraLateral
-        papel={papelExibido}
+        papel={usuario.papel}
         pagina={pagina}
         estabelecimento={estabelecimento}
         aoTrocarEstabelecimento={(nome) => {
@@ -100,7 +104,6 @@ export default function LayoutAplicacao({
         }}
         aoAbrirEstatisticas={() => setPagina('estatisticas')}
         aoAbrirConfiguracoes={() => setPagina('configuracoes')}
-        aoSair={aoSair}
       />
 
       <div className="conteudo-principal">{conteudo}</div>

@@ -36,7 +36,6 @@ export function criarNovosPedidos(lista, dados, dataAtual, grupoPedido) {
     dataPedido: new Date(dataAtual).toLocaleDateString('pt-BR'),
     validade,
     estabelecimento,
-    avaliacao: 'Novo',
   }));
 
   return [...lista, ...novosPedidos];
