@@ -4,19 +4,12 @@ import { solicitarCodigo } from './dados/api.js';
 export default function TelaLogin({ aoSolicitarCodigo }) {
   // Guarda os valores digitados nos campos do formulário
   const [formulario, setFormulario] = useState({ nome: '', email: '' });
-
-  // Guarda a mensagem que será mostrada se a solicitação falhar
   const [erro, setErro] = useState('');
-
-  // Atualiza o campo identificado pelo atributo name
   const atualizarCampo = ({ target: { name, value } }) => setFormulario((dados) => ({ ...dados, [name]: value }));
 
   // Valida o envio e pede ao backend um código para o e-mail informado.
   const entrar = async (evento) => {
-    // concerta erro de pagina.
     evento.preventDefault();
-
-    // Remove espaços e padroniza o e-mail para evitar diferenças de maiúsculas.
     const email = formulario.email.trim().toLowerCase();
     try {
       await solicitarCodigo(email);
