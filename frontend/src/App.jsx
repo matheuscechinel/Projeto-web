@@ -16,7 +16,6 @@ export default function App() {
   // iniciar como ainda nao entrou.
   const [usuario, setUsuario] = useState(null);
 
-  // Reune os pedidos e as ações para criar, ofertar e editar.
   const { pedidos, criarPedido, enviarOferta, editarPedido } = usePedidos(usuario);
 
   // Reúne as preferências visuais da área administrativa.
@@ -45,13 +44,12 @@ export default function App() {
     definirAoSessaoExpirar(() => setUsuario(null));
   }, []);
 
-  // Salva o token da sessão e os dados recebidos após a autenticação
+  // Salva o token da sessão e os dados recebidos apos a autenticação
   const entrar = (dados) => {
     definirToken(dados.token);
     setUsuario(dados);
   };
 
-  // Sem usuário autenticado, mostra primeiro as etapas de login e verificação
   if (!usuario) {
     return <FluxoAutenticacao aoAutenticar={entrar} />;
   }
