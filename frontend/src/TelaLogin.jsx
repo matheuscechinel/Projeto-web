@@ -15,10 +15,9 @@ export default function TelaLogin({ aoSolicitarCodigo }) {
       await solicitarCodigo(email);
       setErro('');
 
-      // Avisa o componente que a solicitação deu certo e envia os dados adiante.
+      // Avisa o componente que a solicitação deu certo e envia
       aoSolicitarCodigo({ ...formulario, email });
     } catch (falha) {
-      // Mostra erro caso nao de.
       setErro(falha.status === 404
         ? 'E-mail não correspondem a uma conta cadastrada.'
         : falha.message);
