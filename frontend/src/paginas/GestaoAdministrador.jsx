@@ -1,6 +1,4 @@
-import { useMemo, useState } from 'react';
-
-// Formata o preço para o padrão usado na interface
+import { useMemo, useState } from 'react'
 const moeda = (valor) => `R$ ${valor.toFixed(2).replace('.', ',')}`;
 
 // Recebe o estabelecimento atual, seus pedidos e a ação para aceitar uma oferta.
@@ -10,7 +8,6 @@ export default function GestaoAdministrador({
   pedidosAceitos,
   aoAceitarPedido,
 }) {
-  // Guarda o tipo de filtro e o texto digitado na busca.
   const [filtro, setFiltro] = useState('geral');
   const [busca, setBusca] = useState('');
 
@@ -41,8 +38,6 @@ export default function GestaoAdministrador({
         }, {}),
       ).sort((a, b) => a.nome.localeCompare(b.nome));
     }
-
-    // No filtro geral, mostra todos os resultados em ordem alfabética.
     return [...pedidosDoEstabelecimento].sort((a, b) => a.nome.localeCompare(b.nome));
   }, [busca, estabelecimento, filtro, idsAceitos, pedidos]);
 
@@ -91,7 +86,6 @@ export default function GestaoAdministrador({
             </div>
 
             <small>Oferta em {pedido.dataOferta}</small>
-            {/* Envia ao componente a oferta escolhida para aceitar. */}
             <button
               className="botao-ofertar"
               type="button"
@@ -107,7 +101,6 @@ export default function GestaoAdministrador({
           </article>
         ))}
 
-        {/* Mostra uma mensagem quando nenhum pedido existe. */}
         {pedidosVisiveis.length === 0 && (
           <p className="estado-vazio">Nenhum produto encontrado.</p>
         )}
