@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 
-// Formata um número como valor em reais
 const moeda = (valor) => `R$ ${valor.toFixed(2).replace('.', ',')}`;
 
 export default function MuralFornecedor({ pedidos, aoEnviarOferta }) {
@@ -17,7 +16,6 @@ export default function MuralFornecedor({ pedidos, aoEnviarOferta }) {
     return () => clearInterval(intervalo);
   }, []);
 
-  // Mantém no mural somente pedidos cuja validade ainda não passou
   const pedidosAtivos = useMemo(() => {
     const hoje = new Date(dataAtual.getFullYear(), dataAtual.getMonth(), dataAtual.getDate());
 
@@ -32,7 +30,6 @@ export default function MuralFornecedor({ pedidos, aoEnviarOferta }) {
     });
   }, [pedidos, dataAtual]);
 
-  // Cria as opçoes de categoria sem repetir nomes
   const categorias = useMemo(
     () => [...new Set(pedidosAtivos.map((pedido) => pedido.categoria))],
     [pedidosAtivos],
@@ -64,7 +61,6 @@ export default function MuralFornecedor({ pedidos, aoEnviarOferta }) {
         </div>
       </header>
 
-      {/* Controles que filtram a lista de pedidos abaixo. */}
       <div className="controles-lista">
         <label>
           Categoria
@@ -109,7 +105,6 @@ export default function MuralFornecedor({ pedidos, aoEnviarOferta }) {
             </div>
 
             {pedido.ofertaFornecedor !== null && (
-              // Se já existir uma oferta, mostra o valor salvo para este pedido
               <span className="oferta-salva">
                 Sua oferta: {moeda(pedido.ofertaFornecedor)}
               </span>
@@ -132,7 +127,6 @@ export default function MuralFornecedor({ pedidos, aoEnviarOferta }) {
         )}
       </div>
 
-      {/* O formulário aparece depois que o fornecedor escolhe ofertar ou editar */}
       {pedidoSelecionado && (
         <div className="fundo-modal">
           <form className="modal-oferta" onSubmit={enviarOferta}>
